@@ -20,6 +20,8 @@ from services.database import DB_PATH, execute, initialize_database, query, reco
 from services.profile_screen import render_profiles
 from services.field_staff_ui import render_user_administration
 from services.telegram_operations_ui import render_telegram_operations
+from services.evidence_dashboard import render_evidence_dashboard
+from services.survey_view import render_survey_consultation
 from services.field_staff import initialize_staff
 from services.web_auth import initialize_auth
 from services.web_auth_ui import require_login, session_token
@@ -1131,6 +1133,8 @@ def render_electoral_dashboard() -> None:
     selected_label = st.selectbox("Perfil del tablero", list(options), key="electoral_dashboard_profile")
     profile_id = options[selected_label]
     profile_name = selected_label.rsplit(" (#", 1)[0]
+    render_evidence_dashboard(profile_id, profile_name, query)
+    st.divider()
     profile_row = query("SELECT actor_type, notes FROM profiles WHERE id = ?", (profile_id,))[0]
     position_rows = query(
         """SELECT office, condition, party_or_coalition, starts_at, ends_at
@@ -1414,17 +1418,7 @@ def render_electoral_dashboard() -> None:
             else:
                 st.caption("Sin perfiles competidores registrados para este caso.")
         with competition_right:
-            st.markdown("#### Estudios y posicionamiento")
-            surveys = query(
-                """SELECT name AS estudio, pollster AS casa, fieldwork_date AS levantamiento,
-                          sample_size AS muestra, profile_result_pct AS resultado_pct
-                   FROM viability_surveys WHERE profile_id = ? ORDER BY created_at DESC""",
-                (profile_id,),
-            )
-            if surveys:
-                st.dataframe(pd.DataFrame(surveys), use_container_width=True, hide_index=True)
-            else:
-                st.caption("Sin estudios registrados. Agrega sólo encuestas con fuente y ficha técnica identificable.")
+            render_survey_consultation(profile_id, query, "dashboard_surveys")
         st.caption("El modelo ponderado de candidatura se consulta y actualiza en la primera pestaña: **Modelo de viabilidad**.")
 
     with coverage_tab:
@@ -5458,10 +5452,7 @@ def render_viability_opinion() -> None:
     with tabs[5]:
         st.markdown("#### Encuestas formales y ejercicios de campo")
         st.caption("Captura metodología, fecha, muestra y fuente para distinguir una encuesta verificable de una referencia sin sustento.")
-        if surveys:
-            st.dataframe(pd.DataFrame(surveys), use_container_width=True, hide_index=True)
-        else:
-            st.info("No hay encuestas o ejercicios de campo cargados para este perfil.")
+        render_survey_consultation(profile_id, query, "viability_surveys")
         with st.form(f"survey_form_{profile_id}", clear_on_submit=True):
             first, second, third = st.columns(3)
             survey_name = first.text_input("Nombre del estudio")
