@@ -22,6 +22,12 @@ def request(method,path,token,payload=None,binary=False,timeout=15):
     if response.status_code==403:
         raise ProfileAPIError('La API rechazó el acceso. Revisa tu rol, territorio y si debes cambiar la contraseña temporal.',403)
     if response.status_code==503:
+        try:
+            code=response.json().get('code')
+        except (ValueError, AttributeError):
+            code=None
+        if code=='database_permission_denied':
+            raise ProfileAPIError('La API conecta con PostgreSQL, pero su usuario no tiene permisos suficientes. Para la base histórica, el propietario o administrador debe ejecutar scripts/compartir_base_historica_postgresql.sql.',503)
         raise ProfileAPIError('La API no pudo acceder a PostgreSQL. Inténtalo nuevamente cuando se restablezca la conexión.',503)
     if not response.ok:
         try: detail=response.json().get('detail')

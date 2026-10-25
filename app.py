@@ -1466,6 +1466,13 @@ def render_electoral_dashboard() -> None:
 
     with model_tab:
         st.markdown("#### Modelo de viabilidad electoral")
+        if profile_name == "Beatriz Mojica Morga":
+            st.info(
+                "El dictamen del 16 de septiembre de 2026 usa 13 variables y reporta 82/100. "
+                "Este tablero usa 20 variables con otros pesos: sólo se transcriben los puntajes "
+                "de correspondencia directa. Las demás variables permanecen pendientes. "
+                "El índice parcial del tablero no equivale al índice declarado en el dictamen."
+            )
         if profile_id == 4:
             st.info(
                 "**Dos lecturas complementarias.** El dictamen base de Marco Bonilla usa 15 variables y reporta "

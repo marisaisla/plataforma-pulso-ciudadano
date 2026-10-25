@@ -43,6 +43,13 @@ No se ejecuta al iniciar FastAPI y no contiene `DROP` ni cambios a tablas hereda
 El rol que ejecuta la API debe tener acceso al esquema creado; usar el rol configurado del
 proyecto o asignarle permisos mediante la administración de PostgreSQL.
 
+Si el esquema fue creado por otra cuenta y aparece «permiso denegado al esquema
+electoral_history», el propietario de sus objetos o un administrador PostgreSQL
+debe ejecutar `scripts/compartir_base_historica_postgresql.sql` en la misma base.
+Concede al rol compartido `go2win_owner` lectura y carga, sin borrado ni cambios de
+propiedad. No es necesario repetir la migración ni cargar nuevamente los datos.
+Reiniciar la API después de actualizar el código para ver el diagnóstico específico.
+
 Iniciar Streamlit como se indica en el README general. Entrar con una cuenta normal de
 **administrador**, contraseña definitiva, y abrir **Base histórica electoral** en el menú
 del bloque de visores. Todas las consultas y escrituras de esta pantalla pasan por HTTP.

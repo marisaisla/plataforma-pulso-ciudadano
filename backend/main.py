@@ -41,6 +41,10 @@ def database():
 @app.exception_handler(psycopg.Error)
 @app.exception_handler(RuntimeError)
 async def database_error(request, exc):
+    if isinstance(exc, psycopg.errors.InsufficientPrivilege):
+        return JSONResponse(status_code=503, content={
+            'code': 'database_permission_denied',
+            'detail': 'El usuario de la API no tiene permisos suficientes en PostgreSQL.'})
     return JSONResponse(status_code=503, content={'detail': 'PostgreSQL no disponible o esquema incompatible.'})
 
 

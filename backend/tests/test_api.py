@@ -1,4 +1,5 @@
 import unittest
+import psycopg
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -50,4 +51,12 @@ class ApiTests(unittest.TestCase):
         app.dependency_overrides[database] = lambda: (_ for _ in ()).throw(RuntimeError('password=secret'))
         response = self.client.get('/api/v1/health/database', headers={'X-API-Key':'admin'})
         self.assertEqual(response.status_code, 503)
+        self.assertNotIn('secret', response.text)
+
+    def test_database_permission_error_is_distinguished_without_details(self):
+        app.dependency_overrides[database] = lambda: (_ for _ in ()).throw(
+            psycopg.errors.InsufficientPrivilege('password=secret'))
+        response = self.client.get('/api/v1/health/database', headers={'X-API-Key':'admin'})
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()['code'], 'database_permission_denied')
         self.assertNotIn('secret', response.text)
