@@ -17,6 +17,7 @@ import streamlit.components.v1 as components
 from pypdf import PdfReader
 
 from services.database import DB_PATH, execute, initialize_database, query, record_obtainment_run
+from services.browser_ui import configure_browser_ui
 from services.profile_screen import render_profiles
 from services.field_staff_ui import render_user_administration
 from services.telegram_operations_ui import render_telegram_operations
@@ -74,6 +75,7 @@ from services.territorial_pulse import (
 
 
 st.set_page_config(page_title="Go2Win · Tablero de mando electoral", page_icon="📍", layout="wide")
+configure_browser_ui()
 initialize_database()
 initialize_staff()
 initialize_auth()
@@ -680,14 +682,11 @@ PROFILE_NAVIGATION = {
     "04  Información estratégica del candidato": "Tablero Electoral",
 }
 GIS_NAVIGATION = {
-    "Base histórica electoral": "Base histórica electoral",
     "04  Visor electoral": "Visor electoral",
     "05  Visor territorial": "Dominio territorial",
     "06  Visor regional y PED": "Diagnóstico regional del PED",
 }
 DIAGNOSTIC_NAVIGATION = {
-    "Dashboard de indicadores": "Dashboard de indicadores",
-    "Motor de indicadores": "Motor de indicadores",
     "07  Mercado electoral": "Mercado electoral",
     "08  Diagnóstico territorial": "Diagnóstico territorial",
     "09  Mapa de oportunidad electoral": "Mapa de oportunidad electoral",
@@ -702,6 +701,8 @@ EXECUTION_NAVIGATION = {
     "13  Estrategia territorial": "Estrategia territorial",
     "14  Planes de acción": "Planes de acción",
     "15  Mapa de estrategia y operación": "Mapa de estrategia y operación",
+}
+DISABLED_EXECUTION_NAVIGATION = {
     "16  CRM territorial electoral": "CRM territorial electoral",
     "17  Seguimiento de campo": "Seguimiento de campo",
     "18  Tablero de evidencia y seguimiento": "Tableros y reportes",
@@ -726,6 +727,9 @@ SETTINGS_NAVIGATION = {
     "30  Modelos y aprendizaje": "Machine Learning",
     "?  Manual de usuario": "Manual de usuario",
     "?  Manual técnico": "Manual técnico",
+    "Base histórica electoral": "Base histórica electoral",
+    "Panel de Indicadores": "Dashboard de indicadores",
+    "Motor de Indicadores": "Motor de indicadores",
 }
 
 
@@ -4217,7 +4221,9 @@ def render_pmd_tracking() -> None:
                 "Gasto contable anual": closure["accounting_expenses"],
             }])
             st.dataframe(
-                closure_breakdown.style.format("${:,.2f}"),
+                closure_breakdown.style.format(
+                    lambda value: f"${value:,.2f}" if pd.notna(value) else "—"
+                ),
                 use_container_width=True,
                 hide_index=True,
             )
@@ -5574,14 +5580,18 @@ def render_viability_opinion() -> None:
 
 if "active_page" not in st.session_state:
     st.session_state["active_page"] = "Inicio"
+if st.session_state["active_page"] in DISABLED_EXECUTION_NAVIGATION.values():
+    st.session_state["active_page"] = "Inicio"
+if st.session_state.get("execution_navigation") in DISABLED_EXECUTION_NAVIGATION:
+    st.session_state.pop("execution_navigation", None)
 if st.session_state.get('active_page')=='Personal y Telegram':
     st.session_state['active_page']='Administración de usuarios'
 if st.session_state.get('settings_navigation')=='Personal y Telegram':
     st.session_state.pop('settings_navigation',None)
-if not st.session_state.get("navigation_groups_v18"):
+if not st.session_state.get("navigation_groups_v19"):
     for widget_key in NAVIGATION_WIDGET_KEYS:
         st.session_state.pop(widget_key, None)
-    st.session_state["navigation_groups_v18"] = True
+    st.session_state["navigation_groups_v19"] = True
     if st.session_state.get("active_page") == "Codex":
         st.session_state["active_page"] = "Inicio"
 
@@ -8246,6 +8256,38 @@ elif page in {"Territorio", "Electoral", "Visor electoral", "INEGI"}:
             if name not in {"Participación electoral", "Resultados electorales"}
         }
     if not thematic_groups:
+        if municipal_election_only:
+            st.info(
+                f"La cartografía municipal de {context_state} está disponible, pero no hay "
+                f"indicadores electorales municipales para {selected_election_year} "
+                f"({selected_municipal_election_type}). Es necesario cargar los resultados "
+                "correspondientes para consultar participación y votación."
+            )
+            st.markdown("### Mapa municipal de referencia")
+            reference_geojson = json.loads(json.dumps(geojson))
+            for feature in reference_geojson.get("features", []):
+                properties = feature.setdefault("properties", {})
+                properties["municipio"] = (
+                    properties.get("municipio") or properties.get("nom_agem")
+                    or properties.get("nomgeo") or properties.get("NOMGEO") or "Sin nombre"
+                )
+            st.pydeck_chart(
+                pdk.Deck(
+                    map_style="light",
+                    initial_view_state=pdk.ViewState(**contextual_view(reference_geojson)),
+                    layers=[pdk.Layer(
+                        "GeoJsonLayer", data=reference_geojson,
+                        filled=True, stroked=True, pickable=True,
+                        get_fill_color=[148, 163, 184, 100],
+                        get_line_color=[51, 65, 85, 180], line_width_min_pixels=1,
+                    )],
+                    tooltip={"html": "<b>{municipio}</b>"},
+                ),
+                use_container_width=True,
+                height=560,
+            )
+            st.caption("El mapa muestra límites municipales; el color no representa resultados electorales.")
+            st.stop()
         st.warning("No hay temas territoriales disponibles para el estado activo.")
         st.stop()
 

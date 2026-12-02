@@ -65,6 +65,14 @@ Una vez realizada la instalación inicial, no es necesario volver a crear el ent
 
 La aplicación crea automáticamente el archivo data\pulso_ciudadano_local.db.
 
+Si aparece `NotFoundError: removeChild` al entrar o cambiar de actividad, desactiva
+la traducción automática para la dirección del sistema y recarga con **Ctrl+F5**.
+La aplicación declara español de México y solicita al navegador no traducir sus
+controles, porque los traductores pueden modificar nodos administrados por React.
+Una pestaña que ya se tradujo requiere recarga completa. Si persiste, prueba una
+ventana sin extensiones para distinguir una modificación del navegador de otro
+problema de interfaz. Esta protección requiere Streamlit 1.52 o posterior.
+
 ## Alcance inicial
 
 - Perfiles de personas, instituciones, partidos o temas.

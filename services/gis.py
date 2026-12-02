@@ -26,6 +26,8 @@ SOURCE_DATASET = Path(
 )
 LOCAL_DATASET = storage_path("data") / "chihuahua_municipios_contexto.geojson"
 REMOTE_STATE_LAYERS = {
+    "Puebla": "https://raw.githubusercontent.com/MacWilliXD/INEGI-geojson/main/"
+    "geojson_descargas/AGEM_21.geojson",
     "Sonora": "https://raw.githubusercontent.com/MacWilliXD/INEGI-geojson/main/"
     "geojson_descargas/AGEM_26.geojson",
     # Marco municipal INEGI: clave de entidad 15, 125 municipios. Esta capa
@@ -34,6 +36,7 @@ REMOTE_STATE_LAYERS = {
     "geojson_descargas/AGEM_15.geojson",
 }
 LOCAL_STATE_DATASETS = {
+    "Guerrero": storage_path("data") / "guerrero_municipios_inegi.geojson",
     "Chihuahua": storage_path("data") / "chihuahua_municipios_contexto.geojson",
     "Nayarit": storage_path("data") / "nayarit_municipios_2025.geojson",
     "Querétaro": storage_path("data") / "queretaro_municipios_inegi.geojson",
@@ -45,6 +48,7 @@ STATE_NAME_ALIASES = {
     "Edo. Méx.": "Estado de México",
 }
 LOCAL_DISTRICT_DATASETS = {
+    "Guerrero": storage_path("data") / "guerrero_distritos_locales_ine_2025.geojson",
     "Chihuahua": storage_path("data") / "chihuahua_distritos_resultados_2024.geojson",
     "Estado de México": storage_path("data") / "edomex_distritos_locales_2025.geojson",
     "Nayarit": storage_path("data") / "nayarit_distritos_locales_2025.geojson",
@@ -52,6 +56,7 @@ LOCAL_DISTRICT_DATASETS = {
     "Yucatán": storage_path("data") / "yucatan_distritos_locales_iepac.geojson",
 }
 LOCAL_SECTION_DATASETS = {
+    "Guerrero": storage_path("data") / "guerrero_secciones_electorales_ine_2025.geojson",
     "Chihuahua": storage_path("data") / "chihuahua_secciones_resultados_2024.geojson",
     "Estado de México": storage_path("data") / "edomex_secciones_electorales_2025.geojson",
     "Nayarit": storage_path("data") / "nayarit_secciones_electorales_2025.geojson",
@@ -276,7 +281,21 @@ def load_municipal_context(
             return json.loads(uploaded_file.getvalue().decode("utf-8")), uploaded_file.name
         path = dataset_path(state)
         if path is not None:
-            return json.loads(path.read_text(encoding="utf-8")), str(path)
+            layer = json.loads(path.read_text(encoding="utf-8"))
+            # INEGI publishes municipal names as nomgeo in newer layers.
+            # Supply the shared viewer fields without changing source files.
+            for feature in layer.get("features", []):
+                properties = feature.setdefault("properties", {})
+                if not properties.get("municipio"):
+                    properties["municipio"] = (
+                        properties.get("nom_agem") or properties.get("nomgeo")
+                        or properties.get("NOMGEO") or "Sin nombre"
+                    )
+                if "pob_total" in properties:
+                    properties.setdefault("inegi_poblacion_total", properties["pob_total"])
+                if "total_viviendas_habitadas" in properties:
+                    properties.setdefault("viv", properties["total_viviendas_habitadas"])
+            return layer, str(path)
         canonical_state = STATE_NAME_ALIASES.get(state or "", state or "")
         remote_url = REMOTE_STATE_LAYERS.get(canonical_state)
         if remote_url:
